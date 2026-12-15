@@ -1,0 +1,107 @@
+# LiteCa Feature Cache for ComfyUI
+
+Faster sampling for MiniMax H3, Qwen-Image, FLUX.1, FLUX.2, HunyuanVideo and Wan. Some steps run
+through the whole transformer; the rest are rebuilt from low-rank feature caches of those steps,
+re-weighted against the model's own output at every full step. It is a ComfyUI port of
+[LiteCa](https://github.com/samynhn/LiteCa) (arXiv [2612.06318](https://arxiv.org/abs/2612.06318)),
+built on ComfyUI's own sampler wrappers and block patches, with no monkeypatching.
+
+## Install
+
+Clone into `ComfyUI/custom_nodes` and restart ComfyUI:
+
+```sh
+cd ComfyUI/custom_nodes
+git clone https://github.com/WASasquatch/liteca-comfyui
+```
+
+There are no dependencies beyond ComfyUI.
+
+## Use
+
+Put **LiteCa Feature Cache** (under `sampling/LiteCa`) between the model and the sampler, after
+every LoRA loader and every node that patches the model's blocks. Pick a `speed` and sample.
+
+| `speed` | Full steps | 8 steps | 12 steps | 20 steps | 50 steps |
+|---|---|---|---|---|---|
+| `quality` | The first 15% and the last, then 1 cached step at a time, 2 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 1.67x | 2.27x |
+| `balanced` | As `quality` under 20 steps, then up to 2 cached steps in a row, 3 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 2.22x | 2.63x |
+| `fast` | As `quality` under 20 steps, then up to 3 cached steps in a row, 5 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 2.50x | 3.33x |
+| `custom` | The warm-up and refresh interval set on the node | | | | |
+
+`F` is a step run in full and `.` a step from the cache. The figure is how many fewer transformer
+passes the run makes, shown for a model with forecast order 1 (MiniMax H3, HunyuanVideo, Wan);
+order 2 (Qwen-Image, FLUX) holds one more warm-up step on short runs. The speeds take each model's
+published rank and forecast order.
+
+### Measured
+
+MiniMax H3 at 1344x768, 124 frames, on an RTX 4090. Whole prompt time, decoding included; 8 and
+12 steps with an 8-step turbo LoRA, 20 and 50 steps without.
+
+| Steps | LiteCa off | `quality` | `balanced` | `fast` |
+|---|---|---|---|---|
+| 8 | 108 s | 67 s | 67 s | 67 s |
+| 12 | 136 s | 92 s | 92 s | 92 s |
+| 20 | 228 s | 143 s | 107 s | 96 s |
+| 50 | 518 s | 241 s | 213 s | 172 s |
+
+`custom` shows six more values, set to the paper's MiniMax H3 values:
+
+| Value | What it sets | Published for 50 steps |
+|---|---|---|
+| `gate_rank` | Feature caches kept beside the residual cache; 0 is plain residual caching | H3 3, others 1 |
+| `warmup_steps` | Leading steps that all run in full | H3 and Wan 8, Qwen-Image and HunyuanVideo 5, FLUX 3 |
+| `refresh_interval` | Steps from one full step to the next after the warm-up | H3, HunyuanVideo and Wan 5, Qwen-Image and FLUX 6 |
+| `max_order` | Highest derivative the forecast uses | H3, HunyuanVideo and Wan 1, Qwen-Image and FLUX 2 |
+| `forecast` | `taylor` (TaylorSeer), `hermite` (HiCache), `ema` or `reuse` | `taylor` |
+| `correction` | `ttc` re-weights the caches at every full step; `fixed` keeps every weight at 1 | `ttc` |
+
+The last step always runs in full, whatever the speed.
+
+### Advanced inputs
+
+| Input | What it sets |
+|---|---|
+| `anchor_steps` | The full steps as a list counting from 0, such as `0, 1, 4, 8, 11`. Replaces the speed's plan |
+| `schedule`, `threshold` | `fixed` follows the speed. `cg-taylor`, `dicache`, `rcs`, `seacache` and, on FLUX.1, `teacache` watch the first block each step and run a full step once it has drifted by `threshold` (0 takes each one's own) |
+| `cache_device` | `gpu`, or `system memory` for long or large video. A card with no room moves the caches to system memory by itself |
+| `cache_precision` | `model` keeps the caches in the model's number format; `float32` doubles their memory |
+| `rank_policy`, `rank_tolerance`, `rank_scope`, `basis_scope`, `stream_ranks`, `ridge`, `bound_low`, `bound_high`, `fit_min_gap`, `ema_alpha` | The paper's rank selection and correction fit. Each input's tooltip states its values |
+
+## What it shows
+
+The node's panel shows the last run: how many steps ran in full, the step map, the cache's size,
+the correction weights, and how far the cached features sit from the model's own output. The
+console prints the step map when sampling starts, and a warning when a run leaves no step to cache.
+
+## Works with
+
+- Any sampler and scheduler.
+- LoRAs, quantised models (fp8, int8) and ComfyUI's dynamic VRAM.
+- Attention patches such as Block Sparse Attention, placed before LiteCa.
+- One LiteCa node per model. [WAS Node Suite](https://github.com/WASasquatch/was-node-suite-comfyui)
+  carries the same node; a model holding one refuses the other.
+
+## Example
+
+[`example_workflows/liteca_qwen_image.json`](example_workflows/liteca_qwen_image.json) samples one
+Qwen-Image prompt twice on the same seed, 50 steps in full and with LiteCa at `balanced`. Its
+model files link to Comfy-Org's Qwen-Image repository.
+
+## Troubleshooting
+
+| What happens | What to do |
+|---|---|
+| "leave no step to cache" in the console | The run is too short for the `custom` warm-up and interval. Pick a speed, or lower `warmup_steps` |
+| An error naming a node that patches the blocks | Move LiteCa Feature Cache after that node |
+| "This model already has a LiteCa cache" | Keep one LiteCa node on the model |
+
+## Credits
+
+LiteCa is by Mian-Heng Shan, Cheng-De Fan, Cheng-Yu Yang, Cheng-Kuan Lin, Yu-Chee Tseng and
+Yu-Lun Liu. [`NOTICE.md`](NOTICE.md) lists what was taken from their code and what was changed.
+
+## Licence
+
+Apache-2.0, in [`LICENSE`](LICENSE).

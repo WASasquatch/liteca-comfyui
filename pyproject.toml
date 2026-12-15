@@ -1,0 +1,32 @@
+[project]
+name = "liteca-comfyui"
+version = "0.1.0"
+description = "LiteCa Feature Cache for ComfyUI: faster sampling for MiniMax H3, Qwen-Image, FLUX.1, FLUX.2, HunyuanVideo and Wan by rebuilding some steps from low-rank feature caches of the full ones, with presets planned from the run's step count."
+readme = "README.md"
+license = "Apache-2.0"
+license-files = ["LICENSE", "NOTICE.md"]
+requires-python = ">=3.10"
+authors = [{ name = "Jordan Thompson (WASasquatch)" }]
+keywords = ["comfyui", "comfyui-nodes", "liteca", "feature-cache", "taylorseer", "sampling", "acceleration", "minimax", "h3", "qwen-image", "flux", "wan", "hunyuanvideo"]
+classifiers = [
+    "Development Status :: 4 - Beta",
+    "Intended Audience :: Science/Research",
+    "Programming Language :: Python :: 3",
+    "Operating System :: OS Independent",
+    "Topic :: Multimedia :: Graphics",
+    "Topic :: Multimedia :: Video",
+    "Topic :: Scientific/Engineering :: Artificial Intelligence",
+]
+dependencies = []
+
+[project.urls]
+Homepage = "https://github.com/WASasquatch/liteca-comfyui"
+Repository = "https://github.com/WASasquatch/liteca-comfyui"
+Documentation = "https://github.com/WASasquatch/liteca-comfyui#readme"
+Issues = "https://github.com/WASasquatch/liteca-comfyui/issues"
+
+[tool.comfy]
+PublisherId = "was"
+DisplayName = "LiteCa Feature Cache"
+web = "web"
+requires-comfyui = ">=0.48.0"
