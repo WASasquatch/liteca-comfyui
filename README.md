@@ -65,8 +65,8 @@ The last step always runs in full, whatever the speed.
 |---|---|
 | `anchor_steps` | The full steps as a list counting from 0, such as `0, 1, 4, 8, 11`. Replaces the speed's plan |
 | `schedule`, `threshold` | `fixed` follows the speed. `cg-taylor`, `dicache`, `rcs`, `seacache` and, on FLUX.1, `teacache` watch the first block each step and run a full step once it has drifted by `threshold` (0 takes each one's own) |
-| `cache_device` | `gpu`, or `system memory` for long or large video. A card with no room moves the caches to system memory by itself |
-| `cache_precision` | `model` keeps the caches in the model's number format; `float32` doubles their memory |
+| `cache_device` | `system memory` keeps the cached steps in RAM and brings them to the card a block at a time, leaving the card to the model's weights. `gpu` keeps them on the card, for cards with room to spare |
+| `cache_precision` | `model` keeps the caches in the model's number format; `float32` doubles their memory; `int8` halves it, read back with one scale per token |
 | `rank_policy`, `rank_tolerance`, `rank_scope`, `basis_scope`, `stream_ranks`, `ridge`, `bound_low`, `bound_high`, `fit_min_gap`, `ema_alpha` | The paper's rank selection and correction fit. Each input's tooltip states its values |
 
 ## What it shows
