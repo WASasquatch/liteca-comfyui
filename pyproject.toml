@@ -1,6 +1,6 @@
 [project]
 name = "liteca-comfyui"
-version = "0.1.2"
+version = "0.1.3"
 description = "LiteCa Feature Cache for ComfyUI: faster sampling for MiniMax H3, Qwen-Image, FLUX.1, FLUX.2, HunyuanVideo and Wan by rebuilding some steps from low-rank feature caches of the full ones, with presets planned from the run's step count."
 readme = "README.md"
 license = "Apache-2.0"
