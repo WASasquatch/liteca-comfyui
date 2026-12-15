@@ -86,7 +86,7 @@ function draw(panel, report) {
     head.textContent = name;
     const cell = row.insertCell();
     cell.textContent = String(value);
-    if (name === "steps") {
+    if (name === "steps" || name === "plan") {
       cell.className = "liteca-steps";
       cell.title = "F = sampled in full, . = taken from the cache";
     }

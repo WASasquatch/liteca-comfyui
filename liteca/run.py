@@ -394,6 +394,7 @@ class _Holder:
         self.skip_steps: list[int] = []
         self.full_calls = 0
         self.skip_calls = 0
+        self.live_step = -1
         self.plain_calls = 0
         self.check: float | None = None
         self.host = self.settings.cache_device != "gpu"
@@ -453,6 +454,9 @@ class _Holder:
         self.bases = {}
 
     def ran(self, step: int, full: bool, plain: bool = False) -> None:
+        if step > self.live_step:
+            self.live_step = step
+            _publish(self, live=True)
         if full:
             self.full_calls += 1
             self.plain_calls += int(plain)
@@ -1114,6 +1118,7 @@ def _sample_wrapper(executor, *args, **kwargs):
     except Exception:
         model_sampling = None
     holder.prepare(args[3], model_sampling)
+    _publish(holder, live=True)
     try:
         return executor(*args, **kwargs)
     finally:
@@ -1124,10 +1129,23 @@ def _sample_wrapper(executor, *args, **kwargs):
             guider.model_options = original
 
 
-def _publish(holder: _Holder) -> None:
-    """Log the run and file it as the node's report."""
+def _plan(holder: _Holder) -> str:
+    """The run's planned full steps and the passes they save, or what picks them."""
+    if holder.settings.schedule != "fixed":
+        return f"picked each step by {holder.settings.schedule}"
+    if not holder.total or not holder.anchors:
+        return "-"
+    steps = "".join("F" if step in holder.anchors else "." for step in range(holder.total))
+    return f"{steps}, {holder.total / len(holder.anchors):.2f}x fewer transformer passes"
+
+
+def _publish(holder: _Holder, live: bool = False) -> None:
+    """Log the run and file it as the node's report; ``live`` files the run so far."""
     report = holder.report()
     settings = holder.settings
+    if holder.node_id is not None and live:
+        _publish_live(holder, report, settings)
+        return
     logger.info(
         "LiteCa on %s: %d of %d steps in full, %d from the cache, %.2fx fewer transformer passes, "
         "cache %.2f GiB, %.1fs",
@@ -1171,6 +1189,38 @@ def _publish(holder: _Holder) -> None:
         )
     except Exception as error:
         logger.debug("the LiteCa report was not published (%s)", error)
+
+
+def _publish_live(holder: _Holder, report: dict, settings: Settings) -> None:
+    """File the run so far as the node's report: steps taken, planned full steps, measurements."""
+    try:
+        from . import channel
+
+        done = report["full"] + report["skipped"]
+        facts = {
+            "steps": report["pattern"][:done] or "-",
+            "plan": _plan(holder),
+            "model": holder.binding.name,
+            "cache": (f"{report['peak'] / 2 ** 30:.2f} GiB {'in system memory' if report['host'] else 'on the GPU'}, "
+                      f"rank {settings.gate_rank}, {settings.forecast} order {settings.max_order}"),
+        }
+        for name, stream in report["streams"].items():
+            if stream.rank and stream.fits is not None:
+                weights = ", ".join(f"{value:.2f}" for value in stream.coefficients)
+                facts["weights" if name == "all" else f"{name} weights"] = f"{weights} ({stream.active} of {stream.rank} in use)"
+        if report["check"] is not None:
+            facts["capture check"] = f"{report['check'] * 100:.2f}% off the model's own block output"
+        if report["off"]:
+            facts["note"] = f"every step sampled in full: {report['off']}"
+        channel.publish(
+            summary=(f"Sampling step {min(done + 1, report['total'])} of {report['total']}: "
+                     f"{report['full']} in full and {report['skipped']} from the cache so far"),
+            counts={"full steps": report["full"], "cached steps": report["skipped"]},
+            facts=facts,
+            node_id=holder.node_id,
+        )
+    except Exception as error:
+        logger.debug("the LiteCa progress was not published (%s)", error)
 
 
 def apply(model, settings: Settings, node_id=None):
