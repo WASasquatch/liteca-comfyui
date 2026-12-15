@@ -65,7 +65,8 @@ The last step always runs in full, whatever the speed.
 |---|---|
 | `anchor_steps` | The full steps as a list counting from 0, such as `0, 1, 4, 8, 11`. Replaces the speed's plan |
 | `schedule`, `threshold` | `fixed` follows the speed. `cg-taylor`, `dicache`, `rcs`, `seacache` and, on FLUX.1, `teacache` watch the first block each step and run a full step once it has drifted by `threshold` (0 takes each one's own) |
-| `cache_device` | `system memory` keeps the cached steps in RAM and brings them to the card a block at a time, leaving the card to the model's weights. `gpu` keeps them on the card, for cards with room to spare |
+| `cache_device` | `system memory` keeps the cached steps in RAM and brings them to the card a chunk at a time, leaving the card to the model's weights. `pinned memory` does the same in page-locked RAM, within ComfyUI's pinned-memory budget, and reads them back faster. `gpu` keeps them on the card, for cards with room to spare |
+| `capture_device` | `gpu` adds up a full step's feature caches on the card. `system memory` adds them up in RAM while the card runs on, for cards with no room for them; full steps that record caches run slower. Needs `cache_device` set to `system memory` or `pinned memory` |
 | `cache_precision` | `model` keeps the caches in the model's number format; `float32` doubles their memory; `int8` halves it, read back with one scale per token |
 | `rank_policy`, `rank_tolerance`, `rank_scope`, `basis_scope`, `stream_ranks`, `ridge`, `bound_low`, `bound_high`, `fit_min_gap`, `ema_alpha` | The paper's rank selection and correction fit. Each input's tooltip states its values |
 
