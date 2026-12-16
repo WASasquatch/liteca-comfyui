@@ -29,6 +29,11 @@ every LoRA loader and every node that patches the model's blocks. Pick a `speed`
 | `fast` | As `quality` under 20 steps, then up to 3 cached steps in a row, 5 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 2.50x | 3.33x |
 | `custom` | The warm-up and refresh interval set on the node | | | | |
 
+`start_percent` (default `0.15`) and `end_percent` (default `1.0`) set where the cached steps may
+fall: every step before `start_percent` and after `end_percent` runs in full, and the speed plans its
+cached steps between them. `end_percent` `0.7` keeps the final 30% full, where fine detail and speech
+form; it also applies under `custom`.
+
 `F` is a step run in full and `.` a step from the cache. The figure is how many fewer transformer
 passes the run makes, shown for a model with forecast order 1 (MiniMax H3, HunyuanVideo, Wan);
 order 2 (Qwen-Image, FLUX) holds one more warm-up step on short runs. The speeds take each model's
