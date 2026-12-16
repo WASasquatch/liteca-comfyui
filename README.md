@@ -6,6 +6,10 @@ re-weighted against the model's own output at every full step. It is a ComfyUI p
 [LiteCa](https://github.com/samynhn/LiteCa) (arXiv [2612.06318](https://arxiv.org/abs/2612.06318)),
 built on ComfyUI's own sampler wrappers and block patches, with no monkeypatching.
 
+
+| 389.56s @ 50 Steps (Spark Only) | 50 Steps (Spark + LiteCa) |
+| <video>https://github.com/user-attachments/assets/cf50fdc1-1f92-4897-a3f3-da332c91ba03</video> | <video>https://github.com/user-attachments/assets/8863d955-da35-44ee-a916-353920ffefb6</video> |
+
 ## Install
 
 Clone into `ComfyUI/custom_nodes` and restart ComfyUI:
