@@ -30,9 +30,9 @@ every LoRA loader and every node that patches the model's blocks. Pick a `speed`
 
 | `speed` | Full steps | 8 steps | 12 steps | 20 steps | 50 steps |
 |---|---|---|---|---|---|
-| `quality` | The first 15% and the last, then 1 cached step at a time, 2 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 1.67x | 2.27x |
-| `balanced` | As `quality` under 20 steps, then up to 2 cached steps in a row, 3 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 2.22x | 2.63x |
-| `fast` | As `quality` under 20 steps, then up to 3 cached steps in a row, 5 at 50 steps | `FF.F.F.F` 1.60x | `FF.F.F.F.F.F` 1.71x | 2.50x | 3.33x |
+| `quality` | The first 15% and the last, then 1 cached step at a time, 2 at 50 steps | `■■□■□■□■` 1.60x | `■■□■□■□■□■□■` 1.71x | 1.67x | 2.27x |
+| `balanced` | As `quality` under 20 steps, then up to 2 cached steps in a row, 3 at 50 steps | `■■□■□■□■` 1.60x | `■■□■□■□■□■□■` 1.71x | 2.22x | 2.63x |
+| `fast` | As `quality` under 20 steps, then up to 3 cached steps in a row, 5 at 50 steps | `■■□■□■□■` 1.60x | `■■□■□■□■□■□■` 1.71x | 2.50x | 3.33x |
 | `custom` | The warm-up and refresh interval set on the node | | | | |
 
 `start_percent` (default `0.15`) and `end_percent` (default `1.0`) set where the cached steps may
@@ -40,7 +40,7 @@ fall: every step before `start_percent` and after `end_percent` runs in full, an
 cached steps between them. `end_percent` `0.7` keeps the final 30% full, where fine detail and speech
 form; it also applies under `custom`.
 
-`F` is a step run in full and `.` a step from the cache. The figure is how many fewer transformer
+■ is a step run in full and □ a step from the cache. The figure is how many fewer transformer
 passes the run makes, shown for a model with forecast order 1 (MiniMax H3, HunyuanVideo, Wan);
 order 2 (Qwen-Image, FLUX) holds one more warm-up step on short runs. The speeds take each model's
 published rank and forecast order.
@@ -89,7 +89,7 @@ console prints the step map when sampling starts, and a warning when a run leave
 
 ## Works with
 
-- Any sampler and scheduler.
+- Any sampler and scheduler. On samplers that add fresh noise each step (er_sde, lcm, ancestral, SDE), a speed caches from 45% of the run, the forecast goes no higher than order 1, and each cached step is a deterministic Euler step while the full steps run the chosen sampler. The panel names the change.
 - LoRAs, quantised models (fp8, int8) and ComfyUI's dynamic VRAM.
 - Attention patches such as Block Sparse Attention, placed before LiteCa.
 - One LiteCa node per model. [WAS Node Suite](https://github.com/WASasquatch/was-node-suite-comfyui)
@@ -108,6 +108,7 @@ model files link to Comfy-Org's Qwen-Image repository.
 | "leave no step to cache" in the console | The run is too short for the `custom` warm-up and interval. Pick a speed, or lower `warmup_steps` |
 | An error naming a node that patches the blocks | Move LiteCa Feature Cache after that node |
 | "This model already has a LiteCa cache" | Keep one LiteCa node on the model |
+| Fewer cached steps than the speed's table on er_sde or an ancestral or SDE sampler | Those samplers cache from 45% of the run. For the speed's full plan, sample with euler, res_multistep or another sampler that adds no noise |
 
 ## Credits
 

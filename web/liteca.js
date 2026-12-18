@@ -31,7 +31,7 @@ const STYLE = `
 .liteca-panel table { border-collapse: collapse; width: 100%; }
 .liteca-panel th { text-align: left; padding: 1px 10px 1px 0; vertical-align: top; white-space: nowrap; }
 .liteca-panel td { padding: 1px 0; word-break: break-word; }
-.liteca-panel .liteca-steps { font-family: ui-monospace, monospace; letter-spacing: 1px; }
+.liteca-panel .liteca-steps { letter-spacing: 1px; word-break: break-all; }
 `;
 
 let styled = false;
@@ -88,7 +88,7 @@ function draw(panel, report) {
     cell.textContent = String(value);
     if (name === "steps" || name === "plan") {
       cell.className = "liteca-steps";
-      cell.title = "F = sampled in full, . = taken from the cache";
+      cell.title = "■ sampled in full, □ taken from the cache, · not run yet";
     }
     row.prepend(head);
   }
