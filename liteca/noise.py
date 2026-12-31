@@ -53,15 +53,16 @@ def fresh_noise(target: torch.Tensor, basis: list, sigma: float, weights=None) -
     flat = [v.reshape(-1) for v in basis]
     goal = target.reshape(-1)
     scale = weights.reshape(-1) if weights is not None else None
-    gram = torch.zeros((count, count), dtype=torch.float64, device=target.device)
-    rhs = torch.zeros(count, dtype=torch.float64, device=target.device)
+    # The fit runs in float64 on CPU: MPS has no float64. Chunks move one at a time.
+    gram = torch.zeros((count, count), dtype=torch.float64)
+    rhs = torch.zeros(count, dtype=torch.float64)
     total = goal.numel() if scale is None else 0.0
     for low in range(0, goal.numel(), CHUNK):
         high = min(goal.numel(), low + CHUNK)
-        rows = torch.stack([v[low:high] for v in flat]).double()
-        part = goal[low:high].double()
+        rows = torch.stack([v[low:high] for v in flat]).cpu().double()
+        part = goal[low:high].cpu().double()
         if scale is not None:
-            weight = scale[low:high].double()
+            weight = scale[low:high].cpu().double()
             total += float(weight.sum())
             root = weight.sqrt()
             part = part * root
@@ -71,13 +72,13 @@ def fresh_noise(target: torch.Tensor, basis: list, sigma: float, weights=None) -
     if total <= 0:
         return 0.0
     ridge = RIDGE * max(float(gram.diagonal().sum()), 1e-30) / count
-    coefficients = torch.linalg.solve(gram + ridge * torch.eye(count, dtype=torch.float64, device=target.device), rhs)
+    coefficients = torch.linalg.solve(gram + ridge * torch.eye(count, dtype=torch.float64), rhs)
     residual = 0.0
     for low in range(0, goal.numel(), CHUNK):
         high = min(goal.numel(), low + CHUNK)
-        part = goal[low:high].double() - coefficients @ torch.stack([v[low:high] for v in flat]).double()
+        part = goal[low:high].cpu().double() - coefficients @ torch.stack([v[low:high] for v in flat]).cpu().double()
         if scale is not None:
-            part = part * scale[low:high].double().sqrt()
+            part = part * scale[low:high].cpu().double().sqrt()
         residual += float(part.square().sum())
     return (residual / total) ** 0.5 / max(sigma, 1e-12)
 

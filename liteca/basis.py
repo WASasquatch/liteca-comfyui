@@ -30,7 +30,9 @@ def gate_basis(groups, rank: int):
     if rank <= 0:
         return (groups[0].new_zeros((steps, 0)),
                 [group.new_zeros((0, *group.shape[1:])) for group in groups], means)
-    centered = [(group - mean).flatten(1).double() for group, mean in zip(groups, means)]
+    # The Gram and its eigendecomposition run in float64 on CPU: MPS has no float64.
+    centered = [(group - mean).flatten(1).cpu().double()
+                for group, mean in zip(groups, means)]
     gram = sum(part @ part.T for part in centered)
     values, vectors = torch.linalg.eigh(gram)
     live = min(rank, len(values))
@@ -65,7 +67,8 @@ def project(gates, weights, means) -> torch.Tensor:
         Float64 ``[rank]`` coordinates.
     """
     rank = weights[0].shape[0]
-    total = torch.zeros(rank, dtype=torch.float64, device=weights[0].device)
+    # The dot products run in float64 on CPU: MPS has no float64.
+    total = torch.zeros(rank, dtype=torch.float64)
     for gate, weight, mean in zip(gates, weights, means):
-        total += weight.flatten(1).double() @ (gate.float() - mean).flatten().double()
+        total += weight.flatten(1).cpu().double() @ (gate.float() - mean).flatten().cpu().double()
     return total

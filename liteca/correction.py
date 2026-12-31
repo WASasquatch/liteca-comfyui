@@ -52,8 +52,9 @@ def system(columns, target):
     count = len(columns)
     gram = torch.zeros(count, count, dtype=torch.float64)
     rhs = torch.zeros(count, dtype=torch.float64)
-    wide = [column.double() for column in columns]
-    goal = target.double()
+    # The dot products run in float64 on CPU: MPS has no float64.
+    wide = [column.cpu().double() for column in columns]
+    goal = target.cpu().double()
     for i in range(count):
         rhs[i] = float(torch.sum(wide[i] * goal))
         for j in range(i, count):
